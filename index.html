@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Control de Asistencia</title>
+<link rel="manifest" href="manifest.json">
+<style>
+  :root{
+    --ink:#1a2332;
+    --ink-soft:#3d4a5c;
+    --paper:#eef1f5;
+    --panel:#ffffff;
+    --line:#d7dde5;
+    --accent:#c4541f;
+    --accent-deep:#9c3f15;
+    --go-in:#1f6e4a;
+    --go-in-deep:#15532e;
+    --go-out:#a3331e;
+    --go-out-deep:#7c2516;
+    --break:#3a5a8c;
+    --break-deep:#2a4368;
+    --warn:#a3331e;
+    --ok-bg:#e7f3ec;
+    --shadow: 0 6px 0 rgba(0,0,0,0.18);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    font-family:'Segoe UI', Roboto, -apple-system, sans-serif;
+    background:var(--paper);
+    color:var(--ink);
+    overflow:hidden;
+    user-select:none;
+  }
+  #app{height:100%; width:100%; position:relative;}
+  .screen{
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    display:none; flex-direction:column;
+  }
+  .screen.active{display:flex;}
+
+  /* ===== TOP BAR ===== */
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:18px 28px;
+    background:var(--ink);
+    color:#fff;
+    flex-shrink:0;
+  }
+  .topbar .brand{
+    font-size:22px; font-weight:800; letter-spacing:0.5px;
+    display:flex; align-items:center; gap:10px;
+  }
+  .topbar .brand .dot{
+    width:12px; height:12px; border-radius:50%; background:var(--accent);
+    display:inline-block;
+  }
+  .topbar .clock{
+    font-size:20px; font-weight:600; font-variant-numeric:tabular-nums;
+    color:#cfd8e3;
+  }
+  .admin-link{
+    background:transparent; border:1px solid rgba(255,255,255,0.25);
+    color:#cfd8e3; padding:8px 14px; border-radius:8px;
+    font-size:14px; cursor:pointer;
+  }
+
+  /* ===== KIOSK SCREEN ===== */
+  .kiosk-body{
+    flex:1; display:flex; padding:24px; gap:24px; overflow:hidden;
+  }
+  .pin-col{
+    flex:0 0 380px;
+    display:flex; flex-direction:column;
+    background:var(--panel); border-radius:18px;
+    box-shadow:var(--shadow);
+    padding:24px;
+  }
+  .pin-label{
+    text-align:center; font-size:17px; color:var(--ink-soft); font-weight:600;
+    margin-bottom:10px; letter-spacing:0.3px;
+  }
+  .pin-dots{
+    display:flex; justify-content:center; gap:16px; margin-bottom:18px;
+  }
+  .pin-dot{
+    width:22px; height:22px; border-radius:50%;
+    border:3px solid var(--line); background:transparent;
+    transition:background .15s, border-color .15s;
+  }
+  .pin-dot.filled{ background:var(--ink); border-color:var(--ink); }
+  .numpad{
+    flex:1; display:grid; grid-template-columns:1fr 1fr 1fr; gap:10px;
+  }
+  .numpad button{
+    border:none; border-radius:14px; background:var(--paper);
+    font-size:30px; font-weight:700; color:var(--ink);
+    box-shadow:0 3px 0 var(--line);
+    cursor:pointer;
+  }
+  .numpad button:active{ transform:translateY(2px); box-shadow:none; }
+  .numpad button.clear{ font-size:16px; color:var(--go-out); font-weight:700; }
+  .numpad button.back{ font-size:22px; color:var(--ink-soft); }
+
+  .action-col{
+    flex:1; display:flex; flex-direction:column; gap:16px;
+  }
+  .greeting{
+    background:var(--panel); border-radius:18px; box-shadow:var(--shadow);
+    padding:20px 26px; flex:0 0 auto;
+    display:flex; align-items:center; justify-content:space-between;
+  }
+  .greeting .name{ font-size:24px; font-weight:800; }
+  .greeting .hint{ font-size:15px; color:var(--ink-soft); margin-top:4px; }
+  .greeting .avatar{
+    width:54px; height:54px; border-radius:50%;
+    background:var(--accent); color:#fff;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; font-weight:800; flex-shrink:0;
+  }
+
+  .action-grid{
+    flex:1; display:grid; grid-template-columns:1fr 1fr; grid-template-rows:1fr 1fr 1fr; gap:14px;
+  }
+  .action-btn{
+    border:none; border-radius:18px; cursor:pointer;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:6px; color:#fff; font-weight:800;
+    box-shadow:var(--shadow);
+    transition:filter .1s;
+  }
+  .action-btn:active{ transform:translateY(3px); box-shadow:none; }
+  .action-btn .big{ font-size:22px; }
+  .action-btn .small{ font-size:14px; font-weight:600; opacity:0.92; }
+  .action-btn.entrada{ background:var(--go-in); }
+  .action-btn.salida{ background:var(--go-out); grid-row:1; }
+  .action-btn.descanso-in, .action-btn.almuerzo-in{ background:var(--break); }
+  .action-btn.descanso-out, .action-btn.almuerzo-out{ background:var(--break-deep); }
+  .action-btn:disabled{ background:#b9c2cc !important; cursor:not-allowed; box-shadow:none; }
+
+  .placeholder-box{
+    flex:1; display:flex; align-items:center; justify-content:center;
+    background:var(--panel); border-radius:18px; box-shadow:var(--shadow);
+    color:var(--ink-soft); font-size:18px; text-align:center; padding:30px;
+  }
+
+  /* ===== CONFIRMATION OVERLAY ===== */
+  .confirm-overlay{
+    position:absolute; top:0; left:0; width:100%; height:100%;
+    background:rgba(20,28,40,0.92);
+    display:none; align-items:center; justify-content:center; flex-direction:column;
+    z-index:50; text-align:center;
+  }
+  .confirm-overlay.show{ display:flex; }
+  .confirm-icon{
+    width:110px; height:110px; border-radius:50%;
+    background:var(--go-in);
+    display:flex; align-items:center; justify-content:center;
+    margin-bottom:24px;
+  }
+  .confirm-icon svg{ width:56px; height:56px; }
+  .confirm-overlay .name{ font-size:34px; font-weight:800; color:#fff; margin-bottom:6px; }
+  .confirm-overlay .type{ font-size:22px; font-weight:600; color:#9fb3c8; margin-bottom:18px; }
+  .confirm-overlay .time{ font-size:46px; font-weight:800; color:#fff; font-variant-numeric:tabular-nums; }
+
+  .error-toast{
+    position:absolute; bottom:30px; left:50%; transform:translateX(-50%);
+    background:var(--go-out); color:#fff; padding:14px 26px; border-radius:12px;
+    font-size:18px; font-weight:700; box-shadow:0 6px 18px rgba(0,0,0,0.3);
+    display:none; z-index:60;
+  }
+  .error-toast.show{ display:block; }
+
+  /* ===== ADMIN LOGIN ===== */
+  .center-card{
+    flex:1; display:flex; align-items:center; justify-content:center;
+  }
+  .login-card{
+    background:var(--panel); border-radius:20px; box-shadow:var(--shadow);
+    padding:36px 40px; width:380px; text-align:center;
+  }
+  .login-card h2{ margin:0 0 6px; font-size:24px; }
+  .login-card p{ margin:0 0 20px; color:var(--ink-soft); font-size:15px; }
+  .login-card .numpad{ height:280px; margin-top:18px; }
+  .back-link{
+    position:absolute; top:18px; left:24px;
+    background:transparent; border:none; color:var(--ink-soft);
+    font-size:15px; cursor:pointer; font-weight:600;
+  }
+
+  /* ===== ADMIN DASHBOARD ===== */
+  .admin-screen{ background:var(--paper); }
+  .admin-tabs{
+    display:flex; gap:8px; padding:16px 24px 0; flex-shrink:0;
+  }
+  .admin-tab{
+    padding:12px 22px; border-radius:10px 10px 0 0; border:none;
+    background:transparent; color:var(--ink-soft); font-size:16px; font-weight:700;
+    cursor:pointer;
+  }
+  .admin-tab.active{ background:var(--panel); color:var(--ink); }
+  .admin-content{
+    flex:1; background:var(--panel); margin:0 24px 24px; border-radius:0 14px 14px 14px;
+    box-shadow:var(--shadow); padding:24px; overflow-y:auto;
+  }
+  .admin-pane{ display:none; }
+  .admin-pane.active{ display:block; }
+
+  .pane-header{
+    display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;
+  }
+  .pane-header h3{ margin:0; font-size:20px; }
+  .btn{
+    border:none; border-radius:10px; padding:12px 20px; font-size:15px; font-weight:700;
+    cursor:pointer; color:#fff;
+  }
+  .btn-accent{ background:var(--accent); }
+  .btn-accent:active{ background:var(--accent-deep); }
+  .btn-out{ background:var(--go-out); }
+  .btn-out:active{ background:var(--go-out-deep); }
+  .btn-ghost{ background:var(--paper); color:var(--ink); }
+
+  .emp-table{ width:100%; border-collapse:collapse; }
+  .emp-table th{
+    text-align:left; font-size:13px; text-transform:uppercase; letter-spacing:0.5px;
+    color:var(--ink-soft); border-bottom:2px solid var(--line); padding:10px 8px;
+  }
+  .emp-table td{ padding:14px 8px; border-bottom:1px solid var(--line); font-size:16px; }
+  .pin-pill{
+    font-variant-numeric:tabular-nums; font-weight:700; background:var(--paper);
+    padding:5px 12px; border-radius:8px; letter-spacing:2px;
+  }
+  .row-btn{
+    border:none; background:transparent; cursor:pointer; font-size:14px; font-weight:700;
+    padding:6px 10px; border-radius:8px;
+  }
+  .row-btn.edit{ color:var(--break); }
+  .row-btn.del{ color:var(--go-out); }
+  .empty-state{ text-align:center; padding:60px 20px; color:var(--ink-soft); }
+  .empty-state .big-num{ font-size:48px; margin-bottom:10px; }
+
+  .filters{ display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap; }
+  .filters select, .filters input{
+    padding:10px 14px; border-radius:8px; border:1px solid var(--line);
+    font-size:15px; background:var(--paper);
+  }
+  .badge{
+    display:inline-block; padding:4px 10px; border-radius:6px; font-size:13px; font-weight:700; color:#fff;
+  }
+  .badge.entrada{ background:var(--go-in); }
+  .badge.salida{ background:var(--go-out); }
+  .badge.descanso-in, .badge.almuerzo-in{ background:var(--break); }
+  .badge.descanso-out, .badge.almuerzo-out{ background:var(--break-deep); }
+
+  /* ===== MODAL ===== */
+  .modal-back{
+    position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(20,28,40,0.55);
+    display:none; align-items:center; justify-content:center; z-index:80;
+  }
+  .modal-back.show{ display:flex; }
+  .modal{
+    background:#fff; border-radius:16px; padding:28px; width:360px;
+    box-shadow:0 10px 40px rgba(0,0,0,0.3);
+  }
+  .modal h3{ margin:0 0 18px; font-size:20px; }
+  .modal label{ display:block; font-size:14px; font-weight:700; color:var(--ink-soft); margin-bottom:6px; }
+  .modal input{
+    width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line);
+    font-size:16px; margin-bottom:16px;
+  }
+  .modal .pin-display{
+    background:var(--paper); border-radius:10px; padding:16px; text-align:center;
+    font-size:30px; font-weight:800; letter-spacing:6px; margin-bottom:16px;
+    font-variant-numeric:tabular-nums;
+  }
+  .modal-actions{ display:flex; gap:10px; }
+  .modal-actions .btn{ flex:1; }
+
+  .toast-ok{
+    position:fixed; bottom:24px; right:24px; background:var(--go-in); color:#fff;
+    padding:14px 22px; border-radius:10px; font-weight:700; font-size:15px;
+    box-shadow:0 6px 18px rgba(0,0,0,0.25); display:none; z-index:90;
+  }
+  .toast-ok.show{ display:block; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ===================== PANTALLA KIOSCO ===================== -->
+  <div class="screen active" id="screen-kiosk">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span>Control de Asistencia</div>
+      <div class="clock" id="clock">--:--</div>
+      <button class="admin-link" id="btn-go-admin">Administración</button>
+    </div>
+
+    <div class="kiosk-body">
+      <div class="pin-col">
+        <div class="pin-label" id="pin-label">Ingresa tu PIN</div>
+        <div class="pin-dots" id="pin-dots">
+          <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div class="numpad" id="numpad">
+          <button data-num="1">1</button><button data-num="2">2</button><button data-num="3">3</button>
+          <button data-num="4">4</button><button data-num="5">5</button><button data-num="6">6</button>
+          <button data-num="7">7</button><button data-num="8">8</button><button data-num="9">9</button>
+          <button class="clear" data-action="clear">Borrar</button>
+          <button data-num="0">0</button>
+          <button class="back" data-action="back">⌫</button>
+        </div>
+      </div>
+
+      <div class="action-col" id="action-col">
+        <div class="placeholder-box">Ingresa tu PIN de 4 dígitos<br>para ver tus opciones de marcaje</div>
+      </div>
+    </div>
+
+    <div class="confirm-overlay" id="confirm-overlay">
+      <div class="confirm-icon" id="confirm-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
+      </div>
+      <div class="name" id="confirm-name">Nombre</div>
+      <div class="type" id="confirm-type">Entrada</div>
+      <div class="time" id="confirm-time">8:03 AM</div>
+    </div>
+
+    <div class="error-toast" id="error-toast">PIN incorrecto</div>
+  </div>
+
+  <!-- ===================== LOGIN ADMIN ===================== -->
+  <div class="screen" id="screen-admin-login">
+    <button class="back-link" id="btn-back-from-login">← Volver al kiosco</button>
+    <div class="center-card">
+      <div class="login-card">
+        <h2>Administración</h2>
+        <p>Ingresa el PIN de administrador</p>
+        <div class="pin-dots" id="admin-pin-dots">
+          <div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div><div class="pin-dot"></div>
+        </div>
+        <div class="numpad" id="admin-numpad">
+          <button data-num="1">1</button><button data-num="2">2</button><button data-num="3">3</button>
+          <button data-num="4">4</button><button data-num="5">5</button><button data-num="6">6</button>
+          <button data-num="7">7</button><button data-num="8">8</button><button data-num="9">9</button>
+          <button class="clear" data-action="clear">Borrar</button>
+          <button data-num="0">0</button>
+          <button class="back" data-action="back">⌫</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== DASHBOARD ADMIN ===================== -->
+  <div class="screen admin-screen" id="screen-admin">
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span>Administración</div>
+      <button class="admin-link" id="btn-exit-admin">Salir al kiosco</button>
+    </div>
+    <div class="admin-tabs">
+      <button class="admin-tab active" data-pane="pane-employees">Trabajadores</button>
+      <button class="admin-tab" data-pane="pane-records">Marcas</button>
+      <button class="admin-tab" data-pane="pane-settings">Ajustes</button>
+    </div>
+    <div class="admin-content">
+
+      <!-- PANE: EMPLOYEES -->
+      <div class="admin-pane active" id="pane-employees">
+        <div class="pane-header">
+          <h3>Trabajadores</h3>
+          <button class="btn btn-accent" id="btn-add-employee">+ Agregar trabajador</button>
+        </div>
+        <div id="employee-list"></div>
+      </div>
+
+      <!-- PANE: RECORDS -->
+      <div class="admin-pane" id="pane-records">
+        <div class="pane-header">
+          <h3>Marcas registradas</h3>
+          <button class="btn btn-accent" id="btn-export-csv">Exportar a CSV</button>
+        </div>
+        <div class="filters">
+          <select id="filter-employee"><option value="">Todos los trabajadores</option></select>
+          <input type="date" id="filter-date">
+          <button class="btn btn-ghost" id="btn-clear-filters">Limpiar filtros</button>
+        </div>
+        <div id="records-list"></div>
+      </div>
+
+      <!-- PANE: SETTINGS -->
+      <div class="admin-pane" id="pane-settings">
+        <div class="pane-header"><h3>Ajustes</h3></div>
+        <label style="display:block;font-weight:700;color:var(--ink-soft);font-size:14px;margin-bottom:8px;">Cambiar PIN de administrador</label>
+        <div style="display:flex;gap:10px;max-width:340px;margin-bottom:30px;">
+          <input type="text" id="new-admin-pin" maxlength="4" placeholder="Nuevo PIN (4 dígitos)" style="flex:1;padding:12px 14px;border-radius:10px;border:1px solid var(--line);font-size:16px;">
+          <button class="btn btn-accent" id="btn-save-admin-pin">Guardar</button>
+        </div>
+        <label style="display:block;font-weight:700;color:var(--ink-soft);font-size:14px;margin-bottom:8px;">Zona de peligro</label>
+        <button class="btn btn-out" id="btn-wipe-records">Borrar todas las marcas registradas</button>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- ===== MODAL: AGREGAR/EDITAR EMPLEADO ===== -->
+<div class="modal-back" id="modal-employee">
+  <div class="modal">
+    <h3 id="modal-emp-title">Agregar trabajador</h3>
+    <label>Nombre completo</label>
+    <input type="text" id="input-emp-name" placeholder="Ej: Juan Pérez">
+    <div id="pin-display-wrap" style="display:none;">
+      <label>PIN asignado</label>
+      <div class="pin-display" id="display-emp-pin">0000</div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancel-emp">Cancelar</button>
+      <button class="btn btn-accent" id="btn-save-emp">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== MODAL: CONFIRMAR ELIMINAR ===== -->
+<div class="modal-back" id="modal-confirm-del">
+  <div class="modal">
+    <h3 id="confirm-del-text">¿Eliminar este trabajador?</h3>
+    <p style="color:var(--ink-soft); font-size:14px; margin-top:-10px;">Esta acción no se puede deshacer.</p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="btn-cancel-del">Cancelar</button>
+      <button class="btn btn-out" id="btn-confirm-del">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-ok" id="toast-ok">Guardado correctamente</div>
+
+<script src="app.js"></script>
+</body>
+</html>
